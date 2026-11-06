@@ -1,0 +1,43 @@
+{
+  "expo": {
+    "name": "WebPulse",
+    "slug": "webpulse",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "webpulse",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#0A0F1D"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.athanasso.webpulse"
+    },
+    "android": {
+      "package": "com.athanasso.webpulse",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "backgroundColor": "#0A0F1D",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "data": [
+            { "scheme": "webpulse" }
+          ],
+          "category": ["BROWSABLE", "DEFAULT"]
+        }
+      ]
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    }
+  }
+}
+
