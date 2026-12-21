@@ -118,14 +118,14 @@ export const ACCENT_PALETTE = [
   '#06B6D4', // Cyan
 ];
 
-export const CATEGORIES = [
-  { id: 'all', label: 'All', icon: '✨' },
-  { id: 'favorites', label: 'Pinned', icon: '⭐' },
-  { id: 'social', label: 'Social', icon: '💬' },
-  { id: 'ai', label: 'AI & Tools', icon: '🤖' },
-  { id: 'dev', label: 'Developer', icon: '💻' },
-  { id: 'media', label: 'Media', icon: '🎬' },
-  { id: 'news', label: 'News & Info', icon: '📰' },
+export const CATEGORIES: { id: string; label: string; icon: string }[] = [
+  { id: 'all', label: 'All', icon: 'apps-outline' },
+  { id: 'favorites', label: 'Pinned', icon: 'star-outline' },
+  { id: 'social', label: 'Social', icon: 'chatbubbles-outline' },
+  { id: 'ai', label: 'AI & Tools', icon: 'sparkles-outline' },
+  { id: 'dev', label: 'Developer', icon: 'code-slash-outline' },
+  { id: 'media', label: 'Media', icon: 'play-circle-outline' },
+  { id: 'news', label: 'News', icon: 'newspaper-outline' },
 ];
 
 export const Spacing = {

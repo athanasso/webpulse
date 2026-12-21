@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, TextInput, TouchableOpacity, ScrollView } from 'react-native';
 import * as Haptics from 'expo-haptics';
+import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
 import { CATEGORIES, Spacing, BorderRadius } from '../constants/theme';
 import { ViewMode } from '../types/webapp';
@@ -55,7 +56,7 @@ export const Header: React.FC<HeaderProps> = ({
             }}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           >
-            <Text style={styles.actionEmoji}>{viewMode === 'grid' ? '☰' : '☵'}</Text>
+            <Ionicons name={viewMode === 'grid' ? 'list-outline' : 'grid-outline'} size={17} color={colors.text} />
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -65,7 +66,7 @@ export const Header: React.FC<HeaderProps> = ({
               onPresetsPress();
             }}
           >
-            <Text style={styles.actionEmoji}>⚡</Text>
+            <Ionicons name="compass-outline" size={17} color={colors.text} />
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -75,7 +76,7 @@ export const Header: React.FC<HeaderProps> = ({
               onSettingsPress();
             }}
           >
-            <Text style={styles.actionEmoji}>⚙️</Text>
+            <Ionicons name="settings-outline" size={17} color={colors.text} />
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -92,7 +93,7 @@ export const Header: React.FC<HeaderProps> = ({
 
       {/* Search Input */}
       <View style={[styles.searchContainer, { backgroundColor: colors.inputBackground, borderColor: colors.inputBorder }]}>
-        <Text style={styles.searchIcon}>🔍</Text>
+        <Ionicons name="search" size={15} color={colors.textMuted} style={styles.searchIcon} />
         <TextInput
           value={searchQuery}
           onChangeText={onSearchChange}
@@ -105,7 +106,7 @@ export const Header: React.FC<HeaderProps> = ({
         />
         {searchQuery.length > 0 && (
           <TouchableOpacity onPress={() => onSearchChange('')} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-            <Text style={[styles.clearIcon, { color: colors.textMuted }]}>✕</Text>
+            <Ionicons name="close" size={16} color={colors.textMuted} />
           </TouchableOpacity>
         )}
       </View>
@@ -133,7 +134,11 @@ export const Header: React.FC<HeaderProps> = ({
                 },
               ]}
             >
-              <Text style={styles.categoryEmoji}>{cat.icon}</Text>
+              <Ionicons
+                name={cat.icon as any}
+                size={13}
+                color={isSelected ? '#FFFFFF' : colors.textSecondary}
+              />
               <Text
                 style={[
                   styles.categoryLabel,

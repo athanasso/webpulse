@@ -13,6 +13,7 @@ import { WebView, WebViewMessageEvent, WebViewNavigation } from 'react-native-we
 import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
 import { WebApp } from '../types/webapp';
 import { useTheme } from '../context/ThemeContext';
 import { ShieldService } from '../services/ShieldService';
@@ -230,7 +231,11 @@ export const WebRunnerScreen: React.FC<WebRunnerScreenProps> = ({
             },
           ]}
         >
-          <Text style={styles.shieldEmoji}>🛡️</Text>
+          <Ionicons
+            name={shieldEnabled ? 'shield-checkmark-outline' : 'shield-outline'}
+            size={14}
+            color={shieldEnabled ? colors.success : colors.textMuted}
+          />
           <Text
             style={[
               styles.shieldCount,
@@ -243,21 +248,27 @@ export const WebRunnerScreen: React.FC<WebRunnerScreenProps> = ({
 
         {/* Desktop Mode */}
         <TouchableOpacity onPress={handleToggleDesktop} style={styles.barButton}>
-          <Text style={[styles.barIconSmall, { opacity: desktopMode ? 1 : 0.4 }]}>
-            {desktopMode ? '💻' : '📱'}
-          </Text>
+          <Ionicons
+            name={desktopMode ? 'desktop-outline' : 'phone-portrait-outline'}
+            size={18}
+            color={colors.text}
+            style={{ opacity: desktopMode ? 1 : 0.45 }}
+          />
         </TouchableOpacity>
 
         {/* Dark Mode */}
         <TouchableOpacity onPress={handleToggleDarkMode} style={styles.barButton}>
-          <Text style={[styles.barIconSmall, { opacity: forceDarkMode ? 1 : 0.4 }]}>
-            {forceDarkMode ? '🌙' : '☀️'}
-          </Text>
+          <Ionicons
+            name={forceDarkMode ? 'moon-outline' : 'sunny-outline'}
+            size={18}
+            color={colors.text}
+            style={{ opacity: forceDarkMode ? 1 : 0.45 }}
+          />
         </TouchableOpacity>
 
         {/* More Options */}
         <TouchableOpacity onPress={() => setOptionsVisible(true)} style={styles.barButton}>
-          <Text style={[styles.barIconSmall, { color: colors.text }]}>⋯</Text>
+          <Ionicons name="ellipsis-horizontal" size={18} color={colors.text} />
         </TouchableOpacity>
 
         {/* Home / Exit */}
@@ -268,7 +279,7 @@ export const WebRunnerScreen: React.FC<WebRunnerScreenProps> = ({
           }}
           style={[styles.exitButton, { backgroundColor: colors.cardHover }]}
         >
-          <Text style={[styles.exitIcon, { color: colors.text }]}>✕</Text>
+          <Ionicons name="close" size={16} color={colors.text} />
         </TouchableOpacity>
       </View>
 

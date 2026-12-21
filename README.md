@@ -118,3 +118,4 @@ npx tsc --noEmit
 ## 📄 License
 
 MIT © [Emmanouil Athanasopoulos](https://github.com/athanasso)
+

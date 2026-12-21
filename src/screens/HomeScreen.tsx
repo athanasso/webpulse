@@ -6,8 +6,10 @@ import {
   FlatList,
   TouchableOpacity,
   Alert,
+  useWindowDimensions,
 } from 'react-native';
 import * as Haptics from 'expo-haptics';
+import { Ionicons } from '@expo/vector-icons';
 import { WebApp, ViewMode } from '../types/webapp';
 import { Header } from '../components/Header';
 import { WebAppCard } from '../components/WebAppCard';
@@ -26,6 +28,8 @@ interface HomeScreenProps {
 
 export const HomeScreen: React.FC<HomeScreenProps> = ({ onLaunchApp }) => {
   const { colors } = useTheme();
+  const { width } = useWindowDimensions();
+  const gridColumns = width >= 900 ? 4 : width >= 600 ? 3 : 2;
 
   const [apps, setApps] = useState<WebApp[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
@@ -183,10 +187,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onLaunchApp }) => {
       />
 
       <FlatList
-        key={viewMode}
+        key={`${viewMode}-${gridColumns}`}
         data={displayedApps}
         keyExtractor={(item) => item.id}
-        numColumns={viewMode === 'grid' ? 2 : 1}
+        numColumns={viewMode === 'grid' ? gridColumns : 1}
         contentContainerStyle={styles.listContent}
         renderItem={({ item }) => (
           <WebAppCard
@@ -198,7 +202,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onLaunchApp }) => {
         )}
         ListEmptyComponent={
           <View style={styles.emptyContainer}>
-            <Text style={styles.emptyEmoji}>🌐</Text>
+            <Ionicons name="globe-outline" size={40} color={colors.textMuted} style={{ marginBottom: 12 }} />
             <Text style={[styles.emptyTitle, { color: colors.text }]}>
               {searchQuery ? 'No WebApps Found' : 'No WebApps in This Category'}
             </Text>

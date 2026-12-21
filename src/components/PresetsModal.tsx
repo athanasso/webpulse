@@ -7,8 +7,10 @@ import {
   TouchableOpacity,
   ScrollView,
   FlatList,
+  useWindowDimensions,
 } from 'react-native';
 import * as Haptics from 'expo-haptics';
+import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
 import { PRESET_APPS, PresetApp } from '../constants/presets';
 import { CATEGORIES, Spacing, BorderRadius } from '../constants/theme';
@@ -28,6 +30,8 @@ export const PresetsModal: React.FC<PresetsModalProps> = ({
   existingUrls,
 }) => {
   const { colors } = useTheme();
+  const { width } = useWindowDimensions();
+  const numColumns = width >= 600 ? 3 : 2;
   const [selectedCategory, setSelectedCategory] = useState('all');
 
   const filteredPresets = PRESET_APPS.filter((p) => {
@@ -47,13 +51,13 @@ export const PresetsModal: React.FC<PresetsModalProps> = ({
           {/* Header */}
           <View style={styles.modalHeader}>
             <View>
-              <Text style={[styles.modalTitle, { color: colors.text }]}>⚡ 1-Tap WebApp Presets</Text>
+              <Text style={[styles.modalTitle, { color: colors.text }]}>1-Tap WebApp Presets</Text>
               <Text style={[styles.modalSubtitle, { color: colors.textSecondary }]}>
                 Curated web apps ready to launch with zero setup
               </Text>
             </View>
             <TouchableOpacity onPress={onClose} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-              <Text style={[styles.closeIcon, { color: colors.textMuted }]}>✕</Text>
+              <Ionicons name="close" size={20} color={colors.textMuted} />
             </TouchableOpacity>
           </View>
 
@@ -80,7 +84,12 @@ export const PresetsModal: React.FC<PresetsModalProps> = ({
                     },
                   ]}
                 >
-                  <Text style={styles.categoryEmoji}>{cat.icon}</Text>
+                  <Ionicons
+                    name={cat.icon as any}
+                    size={13}
+                    color={isSelected ? '#FFFFFF' : colors.textSecondary}
+                    style={{ marginRight: 4 }}
+                  />
                   <Text
                     style={[
                       styles.categoryLabel,
@@ -96,9 +105,10 @@ export const PresetsModal: React.FC<PresetsModalProps> = ({
 
           {/* Preset Grid */}
           <FlatList
+            key={`presets-${numColumns}`}
             data={filteredPresets}
             keyExtractor={(item) => item.url}
-            numColumns={2}
+            numColumns={numColumns}
             contentContainerStyle={styles.listContent}
             renderItem={({ item }) => {
               const isAdded = existingUrls.some((u) => u.toLowerCase() === item.url.toLowerCase());
@@ -163,6 +173,9 @@ const styles = StyleSheet.create({
     borderTopRightRadius: BorderRadius.xl,
     borderWidth: 1,
     height: '85%',
+    width: '100%',
+    maxWidth: 680,
+    alignSelf: 'center',
     paddingBottom: Spacing.xl,
   },
   modalHeader: {
