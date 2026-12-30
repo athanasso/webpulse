@@ -14,7 +14,6 @@ interface HeaderProps {
   viewMode: ViewMode;
   onToggleViewMode: () => void;
   onAddPress: () => void;
-  onPresetsPress: () => void;
   onSettingsPress: () => void;
   appCount: number;
 }
@@ -27,7 +26,6 @@ export const Header: React.FC<HeaderProps> = ({
   viewMode,
   onToggleViewMode,
   onAddPress,
-  onPresetsPress,
   onSettingsPress,
   appCount,
 }) => {
@@ -57,16 +55,6 @@ export const Header: React.FC<HeaderProps> = ({
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           >
             <Ionicons name={viewMode === 'grid' ? 'list-outline' : 'grid-outline'} size={17} color={colors.text} />
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[styles.actionButton, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              onPresetsPress();
-            }}
-          >
-            <Ionicons name="compass-outline" size={17} color={colors.text} />
           </TouchableOpacity>
 
           <TouchableOpacity

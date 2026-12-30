@@ -17,12 +17,10 @@ import { WebApp, ViewMode } from '../types/webapp';
 import { Header } from '../components/Header';
 import { WebAppCard } from '../components/WebAppCard';
 import { AddWebAppModal } from '../components/AddWebAppModal';
-import { PresetsModal } from '../components/PresetsModal';
 import { SettingsModal } from '../components/SettingsModal';
 import { WebAppActionModal } from '../components/WebAppActionModal';
 import { StorageService } from '../services/StorageService';
 import { StandaloneAppService } from '../services/StandaloneAppService';
-import { PresetApp } from '../constants/presets';
 import { useTheme } from '../context/ThemeContext';
 import { BorderRadius, Spacing } from '../constants/theme';
 
@@ -48,7 +46,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onLaunchApp }) => {
 
   // Modals
   const [addModalVisible, setAddModalVisible] = useState(false);
-  const [presetsModalVisible, setPresetsModalVisible] = useState(false);
   const [settingsModalVisible, setSettingsModalVisible] = useState(false);
   const [actionApp, setActionApp] = useState<WebApp | null>(null);
   const [editingApp, setEditingApp] = useState<WebApp | null>(null);
@@ -172,24 +169,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onLaunchApp }) => {
     }
   };
 
-  const handleAddPreset = async (preset: PresetApp) => {
-    const settings = await StorageService.getSettings();
-    await StorageService.addWebApp({
-      name: preset.name,
-      url: preset.url,
-      iconEmoji: preset.iconEmoji,
-      iconUrl: preset.iconUrl,
-      accentColor: preset.accentColor,
-      category: preset.category,
-      desktopMode: preset.desktopMode || settings.defaultDesktopMode,
-      forceDarkMode: preset.forceDarkMode || settings.defaultForceDarkMode,
-      shieldEnabled: settings.defaultShieldEnabled,
-      incognito: false,
-      pullToRefresh: true,
-    });
-    await loadData();
-  };
-
   const handleTogglePin = async (app: WebApp) => {
     await StorageService.togglePin(app.id);
     setActionApp(null);
@@ -246,7 +225,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onLaunchApp }) => {
           setEditingApp(null);
           setAddModalVisible(true);
         }}
-        onPresetsPress={() => setPresetsModalVisible(true)}
         onSettingsPress={() => setSettingsModalVisible(true)}
         appCount={apps.length}
       />
@@ -271,12 +249,12 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onLaunchApp }) => {
           <View style={styles.emptyContainer}>
             <Ionicons name="globe-outline" size={40} color={colors.textMuted} style={{ marginBottom: 12 }} />
             <Text style={[styles.emptyTitle, { color: colors.text }]}>
-              {searchQuery ? 'No WebApps Found' : 'No WebApps in This Category'}
+              {searchQuery ? 'No Apps Found' : 'No Standalone Apps Yet'}
             </Text>
             <Text style={[styles.emptySubtitle, { color: colors.textSecondary }]}>
               {searchQuery
                 ? `No apps matched "${searchQuery}". Tap below to create a standalone app from this URL.`
-                : 'Turn any website into a standalone Android app with one tap.'}
+                : 'Paste any website URL to build and install a standalone Android app.'}
             </Text>
 
             <View style={styles.emptyActions}>
@@ -289,19 +267,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onLaunchApp }) => {
                 }}
               >
                 <Text style={styles.emptyButtonText}>+ Create Standalone App</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={[styles.emptyButtonSecondary, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}
-                onPress={() => {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                  setPresetsModalVisible(true);
-                }}
-              >
-                <View style={styles.inlineRow}>
-                  <Ionicons name="flash-outline" size={14} color={colors.text} />
-                  <Text style={[styles.emptyButtonTextSecondary, { color: colors.text }]}>Browse 1-Tap Presets</Text>
-                </View>
               </TouchableOpacity>
             </View>
           </View>
@@ -317,14 +282,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onLaunchApp }) => {
           setEditingApp(null);
         }}
         onSave={handleSaveApp}
-      />
-
-      {/* Presets Modal */}
-      <PresetsModal
-        visible={presetsModalVisible}
-        onClose={() => setPresetsModalVisible(false)}
-        onAddPreset={handleAddPreset}
-        existingUrls={apps.map((a) => a.url)}
       />
 
       {/* Settings Modal */}
@@ -435,21 +392,6 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontWeight: '800',
     fontSize: 13,
-  },
-  emptyButtonSecondary: {
-    paddingVertical: 12,
-    borderRadius: BorderRadius.md,
-    alignItems: 'center',
-    borderWidth: 1,
-  },
-  emptyButtonTextSecondary: {
-    fontWeight: '700',
-    fontSize: 13,
-  },
-  inlineRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
   },
   buildOverlay: {
     flex: 1,

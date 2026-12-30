@@ -1,6 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { WebApp, AppSettings } from '../types/webapp';
-import { PRESET_APPS } from '../constants/presets';
 
 const STORAGE_KEYS = {
   WEBAPPS: 'webpulse_webapps_v1',
@@ -59,28 +58,8 @@ export class StorageService {
       console.warn('Failed to load webapps:', e);
     }
 
-    // First run seed: add initial 4 apps
-    const initialApps: WebApp[] = PRESET_APPS.slice(0, 4).map((preset, index) => ({
-      id: `app_${Date.now()}_${index}`,
-      name: preset.name,
-      url: preset.url,
-      iconEmoji: preset.iconEmoji,
-      accentColor: preset.accentColor,
-      category: preset.category,
-      desktopMode: preset.desktopMode || false,
-      forceDarkMode: preset.forceDarkMode || false,
-      shieldEnabled: true,
-      incognito: false,
-      pullToRefresh: true,
-      createdAt: Date.now() - (4 - index) * 60000,
-      lastOpenedAt: Date.now() - (4 - index) * 60000,
-      openCount: 0,
-      isPinned: index === 0,
-    }));
-
-    this.cachedApps = initialApps;
-    await this.saveWebApps(initialApps);
-    return initialApps;
+    this.cachedApps = [];
+    return [];
   }
 
   static async saveWebApps(apps: WebApp[]): Promise<void> {
