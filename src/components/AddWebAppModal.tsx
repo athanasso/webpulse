@@ -10,18 +10,25 @@ import {
   ActivityIndicator,
   Switch,
   Image,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
+import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
 import { MetadataService } from '../services/MetadataService';
+import { StandaloneAppService } from '../services/StandaloneAppService';
 import { WebApp } from '../types/webapp';
 import { ACCENT_PALETTE, CATEGORIES, Spacing, BorderRadius } from '../constants/theme';
 
 interface AddWebAppModalProps {
   visible: boolean;
   onClose: () => void;
-  onSave: (appData: Omit<WebApp, 'id' | 'createdAt' | 'lastOpenedAt' | 'openCount' | 'isPinned'>) => void;
+  onSave: (
+    appData: Omit<WebApp, 'id' | 'createdAt' | 'lastOpenedAt' | 'openCount' | 'isPinned'>,
+    installStandalone?: boolean
+  ) => void;
   editApp?: WebApp | null;
 }
 
@@ -32,6 +39,7 @@ export const AddWebAppModal: React.FC<AddWebAppModalProps> = ({
   editApp,
 }) => {
   const { colors } = useTheme();
+  const canBuildApk = StandaloneAppService.isSupported();
 
   const [url, setUrl] = useState('');
   const [name, setName] = useState('');
@@ -108,43 +116,49 @@ export const AddWebAppModal: React.FC<AddWebAppModalProps> = ({
     }
   };
 
-  const handleSave = () => {
+  const handleSave = (installStandalone: boolean) => {
     if (!url.trim()) return;
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
 
     const finalUrl = MetadataService.normalizeUrl(url);
     const finalName = name.trim() || MetadataService.getDomain(finalUrl);
 
-    onSave({
-      url: finalUrl,
-      name: finalName,
-      iconUrl: iconUrl || MetadataService.getFallbackFavicon(finalUrl),
-      accentColor,
-      category,
-      shieldEnabled,
-      forceDarkMode,
-      desktopMode,
-      incognito,
-      pullToRefresh,
-    });
+    onSave(
+      {
+        url: finalUrl,
+        name: finalName,
+        iconUrl: iconUrl || MetadataService.getFallbackFavicon(finalUrl),
+        accentColor,
+        category,
+        shieldEnabled,
+        forceDarkMode,
+        desktopMode,
+        incognito,
+        pullToRefresh,
+      },
+      installStandalone
+    );
     onClose();
   };
 
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <View style={styles.overlay}>
+      <KeyboardAvoidingView
+        style={styles.overlay}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
         <View style={[styles.modalCard, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
           {/* Header */}
           <View style={styles.modalHeader}>
             <Text style={[styles.modalTitle, { color: colors.text }]}>
-              {editApp ? 'Edit WebApp' : 'Add Website as App'}
+              {editApp ? 'Edit Standalone App' : 'Create Standalone App'}
             </Text>
             <TouchableOpacity onPress={onClose} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-              <Text style={[styles.closeIcon, { color: colors.textMuted }]}>✕</Text>
+              <Ionicons name="close" size={22} color={colors.textMuted} />
             </TouchableOpacity>
           </View>
 
-          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
+          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
             {/* URL Input */}
             <Text style={[styles.label, { color: colors.textSecondary }]}>Website URL</Text>
             <View style={[styles.inputRow, { backgroundColor: colors.inputBackground, borderColor: colors.inputBorder }]}>
@@ -172,7 +186,10 @@ export const AddWebAppModal: React.FC<AddWebAppModalProps> = ({
               {isInspecting ? (
                 <ActivityIndicator size="small" color={colors.primary} />
               ) : (
-                <Text style={[styles.inspectButtonText, { color: colors.primary }]}>⚡ Auto-Detect Title & Icon</Text>
+                <View style={styles.inlineRow}>
+                  <Ionicons name="flash-outline" size={14} color={colors.primary} />
+                  <Text style={[styles.inspectButtonText, { color: colors.primary }]}>Auto-Detect Title & Icon</Text>
+                </View>
               )}
             </TouchableOpacity>
 
@@ -238,7 +255,11 @@ export const AddWebAppModal: React.FC<AddWebAppModalProps> = ({
                       },
                     ]}
                   >
-                    <Text style={styles.categoryOptionEmoji}>{cat.icon}</Text>
+                    <Ionicons
+                      name={cat.icon as any}
+                      size={14}
+                      color={isSelected ? '#FFFFFF' : colors.textSecondary}
+                    />
                     <Text style={[styles.categoryOptionText, { color: isSelected ? '#FFFFFF' : colors.textSecondary }]}>
                       {cat.label}
                     </Text>
@@ -251,7 +272,10 @@ export const AddWebAppModal: React.FC<AddWebAppModalProps> = ({
             <View style={[styles.togglesCard, { backgroundColor: colors.inputBackground, borderColor: colors.inputBorder }]}>
               <View style={styles.toggleRow}>
                 <View style={styles.toggleLeft}>
-                  <Text style={[styles.toggleTitle, { color: colors.text }]}>🛡️ Ad & Tracker Shield</Text>
+                  <View style={styles.inlineRow}>
+                    <Ionicons name="shield-checkmark-outline" size={15} color={colors.success} />
+                    <Text style={[styles.toggleTitle, { color: colors.text }]}>Ad & Tracker Shield</Text>
+                  </View>
                   <Text style={[styles.toggleDesc, { color: colors.textMuted }]}>Blocks ads, telemetry and cosmetic banners</Text>
                 </View>
                 <Switch
@@ -266,7 +290,10 @@ export const AddWebAppModal: React.FC<AddWebAppModalProps> = ({
 
               <View style={styles.toggleRow}>
                 <View style={styles.toggleLeft}>
-                  <Text style={[styles.toggleTitle, { color: colors.text }]}>🌙 Smart Dark Mode</Text>
+                  <View style={styles.inlineRow}>
+                    <Ionicons name="moon-outline" size={15} color={colors.accent} />
+                    <Text style={[styles.toggleTitle, { color: colors.text }]}>Smart Dark Mode</Text>
+                  </View>
                   <Text style={[styles.toggleDesc, { color: colors.textMuted }]}>Forces dark mode without inverting images</Text>
                 </View>
                 <Switch
@@ -281,7 +308,10 @@ export const AddWebAppModal: React.FC<AddWebAppModalProps> = ({
 
               <View style={styles.toggleRow}>
                 <View style={styles.toggleLeft}>
-                  <Text style={[styles.toggleTitle, { color: colors.text }]}>💻 Desktop Mode</Text>
+                  <View style={styles.inlineRow}>
+                    <Ionicons name="desktop-outline" size={15} color={colors.primary} />
+                    <Text style={[styles.toggleTitle, { color: colors.text }]}>Desktop Mode</Text>
+                  </View>
                   <Text style={[styles.toggleDesc, { color: colors.textMuted }]}>Requests full desktop layout & user-agent</Text>
                 </View>
                 <Switch
@@ -296,7 +326,10 @@ export const AddWebAppModal: React.FC<AddWebAppModalProps> = ({
 
               <View style={styles.toggleRow}>
                 <View style={styles.toggleLeft}>
-                  <Text style={[styles.toggleTitle, { color: colors.text }]}>🕶️ Incognito Session</Text>
+                  <View style={styles.inlineRow}>
+                    <Ionicons name="eye-off-outline" size={15} color={colors.warning} />
+                    <Text style={[styles.toggleTitle, { color: colors.text }]}>Incognito Session</Text>
+                  </View>
                   <Text style={[styles.toggleDesc, { color: colors.textMuted }]}>Wipes cookies and local cache on close</Text>
                 </View>
                 <Switch
@@ -308,17 +341,43 @@ export const AddWebAppModal: React.FC<AddWebAppModalProps> = ({
               </View>
             </View>
 
-            {/* Save Button */}
-            <TouchableOpacity
-              style={[styles.saveButton, { backgroundColor: colors.primary, opacity: url.trim() ? 1 : 0.6 }]}
-              onPress={handleSave}
-              disabled={!url.trim()}
-            >
-              <Text style={styles.saveButtonText}>{editApp ? 'Save Changes' : 'Create WebApp'}</Text>
-            </TouchableOpacity>
+            {/* Primary Save / Build Standalone Button */}
+            {canBuildApk ? (
+              <>
+                <TouchableOpacity
+                  style={[styles.saveButton, { backgroundColor: colors.primary, opacity: url.trim() ? 1 : 0.6 }]}
+                  onPress={() => handleSave(true)}
+                  disabled={!url.trim()}
+                >
+                  <View style={styles.inlineRow}>
+                    <Ionicons name="download-outline" size={18} color="#FFFFFF" />
+                    <Text style={styles.saveButtonText}>
+                      {editApp ? 'Save & Install Standalone APK' : 'Create & Install Standalone App'}
+                    </Text>
+                  </View>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.secondarySaveButton, { borderColor: colors.cardBorder, opacity: url.trim() ? 1 : 0.6 }]}
+                  onPress={() => handleSave(false)}
+                  disabled={!url.trim()}
+                >
+                  <Text style={[styles.secondarySaveButtonText, { color: colors.textSecondary }]}>
+                    {editApp ? 'Save Changes Only' : 'Save to Library Only'}
+                  </Text>
+                </TouchableOpacity>
+              </>
+            ) : (
+              <TouchableOpacity
+                style={[styles.saveButton, { backgroundColor: colors.primary, opacity: url.trim() ? 1 : 0.6 }]}
+                onPress={() => handleSave(false)}
+                disabled={!url.trim()}
+              >
+                <Text style={styles.saveButtonText}>{editApp ? 'Save Changes' : 'Create WebApp'}</Text>
+              </TouchableOpacity>
+            )}
           </ScrollView>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 };
@@ -334,6 +393,9 @@ const styles = StyleSheet.create({
     borderTopRightRadius: BorderRadius.xl,
     borderWidth: 1,
     maxHeight: '90%',
+    width: '100%',
+    maxWidth: 560,
+    alignSelf: 'center',
     paddingBottom: Spacing.xl,
   },
   modalHeader: {
@@ -348,12 +410,13 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: '800',
   },
-  closeIcon: {
-    fontSize: 20,
-    fontWeight: '700',
-  },
   scrollContent: {
     padding: Spacing.lg,
+  },
+  inlineRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
   label: {
     fontSize: 12,
@@ -456,9 +519,6 @@ const styles = StyleSheet.create({
     marginRight: 6,
     gap: 6,
   },
-  categoryOptionEmoji: {
-    fontSize: 14,
-  },
   categoryOptionText: {
     fontSize: 12,
     fontWeight: '600',
@@ -503,5 +563,16 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '800',
   },
+  secondarySaveButton: {
+    marginTop: Spacing.sm,
+    height: 44,
+    borderRadius: BorderRadius.lg,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  secondarySaveButtonText: {
+    fontSize: 13,
+    fontWeight: '700',
+  },
 });
-

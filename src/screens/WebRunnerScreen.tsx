@@ -18,6 +18,7 @@ import { WebApp } from '../types/webapp';
 import { useTheme } from '../context/ThemeContext';
 import { ShieldService } from '../services/ShieldService';
 import { MetadataService } from '../services/MetadataService';
+import { StandaloneAppService } from '../services/StandaloneAppService';
 import { BorderRadius, Spacing } from '../constants/theme';
 
 interface WebRunnerScreenProps {
@@ -48,6 +49,7 @@ export const WebRunnerScreen: React.FC<WebRunnerScreenProps> = ({
   const [blockedRequestsCount, setBlockedRequestsCount] = useState(0);
   const [blockedCosmeticCount, setBlockedCosmeticCount] = useState(0);
   const [optionsVisible, setOptionsVisible] = useState(false);
+  const [installingStandalone, setInstallingStandalone] = useState(false);
 
   // Handle hardware Android back button
   useEffect(() => {
@@ -116,6 +118,28 @@ export const WebRunnerScreen: React.FC<WebRunnerScreenProps> = ({
     webViewRef.current?.reload();
     setOptionsVisible(false);
     Alert.alert('Cache Cleared', 'Cookies and local cache cleared for this web app.');
+  };
+
+  const handleInstallStandalone = async () => {
+    if (installingStandalone) return;
+    setInstallingStandalone(true);
+    try {
+      const updated: WebApp = {
+        ...app,
+        shieldEnabled,
+        desktopMode,
+        forceDarkMode,
+      };
+      onUpdateApp(updated);
+      const status = await StandaloneAppService.buildAndInstall(updated);
+      if (status === 'launched') {
+        setOptionsVisible(false);
+      }
+    } catch (err: any) {
+      Alert.alert('Standalone Build Failed', err?.message || 'Could not build standalone APK.');
+    } finally {
+      setInstallingStandalone(false);
+    }
   };
 
   const totalBlocked = blockedRequestsCount + blockedCosmeticCount;
@@ -296,25 +320,38 @@ export const WebRunnerScreen: React.FC<WebRunnerScreenProps> = ({
 
             <View style={[styles.modalDivider, { backgroundColor: colors.cardBorder }]} />
 
+            {StandaloneAppService.isSupported() && (
+              <TouchableOpacity
+                style={styles.sheetRow}
+                onPress={handleInstallStandalone}
+                disabled={installingStandalone}
+              >
+                <Ionicons name="download-outline" size={18} color={colors.primary} style={styles.sheetIcon} />
+                <Text style={[styles.sheetLabel, { color: colors.primary, fontWeight: '700' }]}>
+                  {installingStandalone ? 'Building Standalone APK...' : 'Install as Standalone App'}
+                </Text>
+              </TouchableOpacity>
+            )}
+
             <TouchableOpacity style={styles.sheetRow} onPress={handleCopy}>
-              <Text style={styles.sheetEmoji}>📋</Text>
+              <Ionicons name="copy-outline" size={18} color={colors.text} style={styles.sheetIcon} />
               <Text style={[styles.sheetLabel, { color: colors.text }]}>Copy Current URL</Text>
             </TouchableOpacity>
 
             <TouchableOpacity style={styles.sheetRow} onPress={handleShare}>
-              <Text style={styles.sheetEmoji}>🔗</Text>
+              <Ionicons name="share-outline" size={18} color={colors.text} style={styles.sheetIcon} />
               <Text style={[styles.sheetLabel, { color: colors.text }]}>Share WebApp Link</Text>
             </TouchableOpacity>
 
             <TouchableOpacity style={styles.sheetRow} onPress={handleClearCookiesAndReload}>
-              <Text style={styles.sheetEmoji}>🧹</Text>
+              <Ionicons name="sparkles-outline" size={18} color={colors.warning} style={styles.sheetIcon} />
               <Text style={[styles.sheetLabel, { color: colors.warning }]}>Clear Site Cookies & Cache</Text>
             </TouchableOpacity>
 
             <View style={[styles.modalDivider, { backgroundColor: colors.cardBorder }]} />
 
             <TouchableOpacity style={styles.sheetRow} onPress={() => setOptionsVisible(false)}>
-              <Text style={styles.sheetEmoji}>✓</Text>
+              <Ionicons name="close-circle-outline" size={18} color={colors.textSecondary} style={styles.sheetIcon} />
               <Text style={[styles.sheetLabel, { color: colors.text }]}>Close Menu</Text>
             </TouchableOpacity>
           </View>
@@ -428,8 +465,7 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     gap: Spacing.md,
   },
-  sheetEmoji: {
-    fontSize: 18,
+  sheetIcon: {
     width: 24,
     textAlign: 'center',
   },

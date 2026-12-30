@@ -16,6 +16,7 @@ export interface WebApp {
   lastOpenedAt: number;
   openCount: number;
   isPinned: boolean;
+  packageName?: string;
 }
 
 export type ViewMode = 'grid' | 'list';

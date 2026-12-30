@@ -1,0 +1,170 @@
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.FileInputStream
+import java.io.FileOutputStream
+import java.util.zip.CRC32
+import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
+import org.gradle.internal.jvm.Jvm
+
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'expo.modules.webappbuilder'
+version = '1.0.0'
+
+def templateSrcDir = file('../../../template-app')
+def generatedAssetsDir = layout.buildDirectory.dir('generated/webappTemplateAssets')
+
+android {
+  namespace "expo.modules.webappbuilder"
+  defaultConfig {
+    versionCode 1
+    versionName "1.0.0"
+    consumerProguardFiles 'consumer-rules.pro'
+  }
+  lintOptions {
+    abortOnError false
+  }
+  sourceSets {
+    main {
+      assets.srcDir(generatedAssetsDir.get().asFile)
+    }
+  }
+}
+
+dependencies {
+  implementation("com.android.tools.build:apksig:8.13.1")
+}
+
+def generateWebAppTemplateApk = tasks.register('generateWebAppTemplateApk') {
+  inputs.dir(templateSrcDir)
+  outputs.file(generatedAssetsDir.map { it.file('webapp_template.apk') })
+
+  doLast {
+    def sdkDir = android.sdkDirectory
+    def buildToolsDir = new File(sdkDir, "build-tools/${android.buildToolsVersion}")
+    def aapt2 = new File(buildToolsDir, System.getProperty('os.name').toLowerCase().contains('win') ? 'aapt2.exe' : 'aapt2')
+    def d8 = new File(buildToolsDir, System.getProperty('os.name').toLowerCase().contains('win') ? 'd8.bat' : 'd8')
+    def compileSdk = android.compileSdkVersion ?: "android-36"
+    def platformsDir = new File(sdkDir, "platforms")
+    def candidateSdks = [compileSdk, "${compileSdk}.0", "android-36", "android-35", "android-34"]
+    def androidJar = candidateSdks
+      .collect { new File(platformsDir, "${it}/android.jar") }
+      .find { it.exists() }
+    if (androidJar == null) {
+      androidJar = platformsDir.listFiles()?.collect { new File(it, "android.jar") }?.find { it.exists() }
+    }
+    if (androidJar == null || !androidJar.exists()) {
+      throw new GradleException("android.jar not found under ${platformsDir}")
+    }
+
+    def workDir = layout.buildDirectory.dir('intermediates/webapp_template_work').get().asFile
+    workDir.deleteDir()
+    workDir.mkdirs()
+
+    def compiledResZip = new File(workDir, 'res.zip')
+    def classesDir = new File(workDir, 'classes')
+    def dexDir = new File(workDir, 'dex')
+    def baseApk = new File(workDir, 'base.apk')
+    classesDir.mkdirs()
+    dexDir.mkdirs()
+
+    def resDir = new File(templateSrcDir, 'res')
+    def manifestFile = new File(templateSrcDir, 'AndroidManifest.xml')
+    def assetsDir = new File(templateSrcDir, 'assets')
+    def javaSrc = new File(templateSrcDir, 'src/com/webpulse/runner/WebAppActivity.java')
+
+    def runCmd = { List<String> cmd ->
+      def pb = new ProcessBuilder(cmd)
+      pb.redirectErrorStream(true)
+      def proc = pb.start()
+      def out = proc.inputStream.getText('UTF-8')
+      def code = proc.waitFor()
+      if (code != 0) {
+        throw new GradleException("Command failed (${code}): ${cmd.join(' ')}\n${out}")
+      }
+    }
+
+    runCmd([aapt2.absolutePath, 'compile', '-o', compiledResZip.absolutePath, '--dir', resDir.absolutePath])
+    runCmd([
+      aapt2.absolutePath, 'link',
+      '-I', androidJar.absolutePath,
+      '--manifest', manifestFile.absolutePath,
+      '-A', assetsDir.absolutePath,
+      '-o', baseApk.absolutePath,
+      compiledResZip.absolutePath
+    ])
+
+    def javacExe = Jvm.current().javacExecutable.absolutePath
+    runCmd([
+      javacExe,
+      '-source', '1.8',
+      '-target', '1.8',
+      '-classpath', androidJar.absolutePath,
+      '-d', classesDir.absolutePath,
+      javaSrc.absolutePath
+    ])
+
+    def classFiles = []
+    classesDir.eachFileRecurse { f ->
+      if (f.isFile() && f.name.endsWith('.class')) {
+        classFiles << f.absolutePath
+      }
+    }
+    def d8Cmd = [d8.absolutePath, '--lib', androidJar.absolutePath, '--output', dexDir.absolutePath] + classFiles
+    runCmd(d8Cmd)
+
+    def outDir = generatedAssetsDir.get().asFile
+    outDir.mkdirs()
+    def outApk = new File(outDir, 'webapp_template.apk')
+
+    def zos = new ZipOutputStream(new FileOutputStream(outApk))
+    try {
+      def zis = new ZipInputStream(new FileInputStream(baseApk))
+      try {
+        ZipEntry entry
+        while ((entry = zis.nextEntry) != null) {
+          ByteArrayOutputStream baos = new ByteArrayOutputStream()
+          byte[] buf = new byte[8192]
+          int len
+          while ((len = zis.read(buf)) > 0) {
+            baos.write(buf, 0, len)
+          }
+          byte[] data = baos.toByteArray()
+          ZipEntry copy = new ZipEntry(entry.name)
+          if (entry.method == ZipEntry.STORED) {
+            copy.method = ZipEntry.STORED
+            copy.size = data.length
+            copy.compressedSize = data.length
+            CRC32 crc = new CRC32()
+            crc.update(data)
+            copy.crc = crc.value
+          } else {
+            copy.method = ZipEntry.DEFLATED
+          }
+          zos.putNextEntry(copy)
+          zos.write(data)
+          zos.closeEntry()
+          zis.closeEntry()
+        }
+      } finally {
+        zis.close()
+      }
+
+      def dexBytes = new File(dexDir, 'classes.dex').bytes
+      def dexEntry = new ZipEntry('classes.dex')
+      dexEntry.method = ZipEntry.DEFLATED
+      zos.putNextEntry(dexEntry)
+      zos.write(dexBytes)
+      zos.closeEntry()
+    } finally {
+      zos.close()
+    }
+  }
+}
+
+preBuild.dependsOn(generateWebAppTemplateApk)

@@ -1,0 +1,3 @@
+-keep class com.android.apksig.** { *; }
+-keepclassmembers class com.android.apksig.** { *; }
+-keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod

@@ -1,0 +1,11 @@
+{
+  "name": "WebPulse App",
+  "url": "https://example.com",
+  "accentColor": "#06B6D4",
+  "desktopMode": false,
+  "forceDarkMode": false,
+  "shieldEnabled": true,
+  "incognito": false,
+  "pullToRefresh": true,
+  "customUserAgent": ""
+}

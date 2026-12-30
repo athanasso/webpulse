@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   View,
   Text,
@@ -7,6 +7,9 @@ import {
   TouchableOpacity,
   Alert,
   useWindowDimensions,
+  AppState,
+  Modal,
+  ActivityIndicator,
 } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
@@ -18,6 +21,7 @@ import { PresetsModal } from '../components/PresetsModal';
 import { SettingsModal } from '../components/SettingsModal';
 import { WebAppActionModal } from '../components/WebAppActionModal';
 import { StorageService } from '../services/StorageService';
+import { StandaloneAppService } from '../services/StandaloneAppService';
 import { PresetApp } from '../constants/presets';
 import { useTheme } from '../context/ThemeContext';
 import { BorderRadius, Spacing } from '../constants/theme';
@@ -32,9 +36,15 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onLaunchApp }) => {
   const gridColumns = width >= 900 ? 4 : width >= 600 ? 3 : 2;
 
   const [apps, setApps] = useState<WebApp[]>([]);
+  const [installedMap, setInstalledMap] = useState<Record<string, boolean>>({});
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [viewMode, setViewMode] = useState<ViewMode>('grid');
+  const [buildingState, setBuildingState] = useState<{
+    appName: string;
+    step: string;
+    progress: number;
+  } | null>(null);
 
   // Modals
   const [addModalVisible, setAddModalVisible] = useState(false);
@@ -43,20 +53,34 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onLaunchApp }) => {
   const [actionApp, setActionApp] = useState<WebApp | null>(null);
   const [editingApp, setEditingApp] = useState<WebApp | null>(null);
 
-  const loadData = async () => {
+  const refreshInstalledStatus = useCallback((appList: WebApp[]) => {
+    setInstalledMap(StandaloneAppService.getInstalledMap(appList));
+  }, []);
+
+  const loadData = useCallback(async () => {
     const [storedApps, storedSettings] = await Promise.all([
       StorageService.getWebApps(),
       StorageService.getSettings(),
     ]);
     setApps(storedApps);
+    refreshInstalledStatus(storedApps);
     if (storedSettings.viewMode) {
       setViewMode(storedSettings.viewMode);
     }
-  };
+  }, [refreshInstalledStatus]);
 
   useEffect(() => {
     loadData();
-  }, []);
+  }, [loadData]);
+
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        refreshInstalledStatus(apps);
+      }
+    });
+    return () => sub.remove();
+  }, [apps, refreshInstalledStatus]);
 
   const handleToggleViewMode = () => {
     const next: ViewMode = viewMode === 'grid' ? 'list' : 'grid';
@@ -70,14 +94,12 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onLaunchApp }) => {
   const displayedApps = useMemo(() => {
     let result = [...apps];
 
-    // Category filter
     if (selectedCategory === 'favorites') {
       result = result.filter((a) => a.isPinned);
     } else if (selectedCategory !== 'all') {
       result = result.filter((a) => a.category === selectedCategory);
     }
 
-    // Search filter
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase().trim();
       result = result.filter(
@@ -85,7 +107,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onLaunchApp }) => {
       );
     }
 
-    // Sort: pinned first, then last opened
     result.sort((a, b) => {
       if (a.isPinned && !b.isPinned) return -1;
       if (!a.isPinned && b.isPinned) return 1;
@@ -95,16 +116,60 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onLaunchApp }) => {
     return result;
   }, [apps, selectedCategory, searchQuery]);
 
+  const handleInstallStandalone = async (app: WebApp) => {
+    if (!StandaloneAppService.isSupported()) {
+      Alert.alert('Android Only', 'Standalone APK creation is supported on Android devices.');
+      return;
+    }
+
+    setBuildingState({
+      appName: app.name,
+      step: 'Preparing standalone app...',
+      progress: 0.1,
+    });
+
+    try {
+      const status = await StandaloneAppService.buildAndInstall(app, (step, progress) => {
+        setBuildingState({ appName: app.name, step, progress });
+      });
+      if (status === 'launched' && !app.packageName) {
+        const pkg = StandaloneAppService.getPackageName(app);
+        if (pkg) {
+          await StorageService.updateWebApp(app.id, { packageName: pkg });
+          await loadData();
+        }
+      }
+    } catch (err: any) {
+      Alert.alert('Standalone Build Failed', err?.message || 'Could not build standalone APK.');
+    } finally {
+      setBuildingState(null);
+    }
+  };
+
+  const handleCardInstallOrLaunch = (app: WebApp) => {
+    if (installedMap[app.id]) {
+      const launched = StandaloneAppService.launchStandaloneApp(app);
+      if (launched) return;
+      refreshInstalledStatus(apps);
+    }
+    handleInstallStandalone(app);
+  };
+
   const handleSaveApp = async (
-    appData: Omit<WebApp, 'id' | 'createdAt' | 'lastOpenedAt' | 'openCount' | 'isPinned'>
+    appData: Omit<WebApp, 'id' | 'createdAt' | 'lastOpenedAt' | 'openCount' | 'isPinned'>,
+    installStandalone = false
   ) => {
+    let savedApp: WebApp | null = null;
     if (editingApp) {
-      await StorageService.updateWebApp(editingApp.id, appData);
+      savedApp = await StorageService.updateWebApp(editingApp.id, appData);
       setEditingApp(null);
     } else {
-      await StorageService.addWebApp(appData);
+      savedApp = await StorageService.addWebApp(appData);
     }
     await loadData();
+    if (installStandalone && savedApp) {
+      await handleInstallStandalone(savedApp);
+    }
   };
 
   const handleAddPreset = async (preset: PresetApp) => {
@@ -196,7 +261,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onLaunchApp }) => {
           <WebAppCard
             app={item}
             viewMode={viewMode}
+            isInstalled={Boolean(installedMap[item.id])}
             onPress={onLaunchApp}
+            onInstallPress={handleCardInstallOrLaunch}
             onActionPress={setActionApp}
           />
         )}
@@ -208,8 +275,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onLaunchApp }) => {
             </Text>
             <Text style={[styles.emptySubtitle, { color: colors.textSecondary }]}>
               {searchQuery
-                ? `No apps matched "${searchQuery}". Tap below to create it directly from this URL.`
-                : 'Turn any website into an isolated native app with one tap.'}
+                ? `No apps matched "${searchQuery}". Tap below to create a standalone app from this URL.`
+                : 'Turn any website into a standalone Android app with one tap.'}
             </Text>
 
             <View style={styles.emptyActions}>
@@ -221,7 +288,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onLaunchApp }) => {
                   setAddModalVisible(true);
                 }}
               >
-                <Text style={styles.emptyButtonText}>+ Add Custom Website</Text>
+                <Text style={styles.emptyButtonText}>+ Create Standalone App</Text>
               </TouchableOpacity>
 
               <TouchableOpacity
@@ -231,7 +298,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onLaunchApp }) => {
                   setPresetsModalVisible(true);
                 }}
               >
-                <Text style={[styles.emptyButtonTextSecondary, { color: colors.text }]}>⚡ Browse 1-Tap Presets</Text>
+                <View style={styles.inlineRow}>
+                  <Ionicons name="flash-outline" size={14} color={colors.text} />
+                  <Text style={[styles.emptyButtonTextSecondary, { color: colors.text }]}>Browse 1-Tap Presets</Text>
+                </View>
               </TouchableOpacity>
             </View>
           </View>
@@ -268,10 +338,22 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onLaunchApp }) => {
       <WebAppActionModal
         visible={!!actionApp}
         app={actionApp}
+        isInstalled={actionApp ? Boolean(installedMap[actionApp.id]) : false}
         onClose={() => setActionApp(null)}
         onOpen={(app) => {
           setActionApp(null);
           onLaunchApp(app);
+        }}
+        onInstallStandalone={(app) => {
+          setActionApp(null);
+          handleInstallStandalone(app);
+        }}
+        onLaunchStandalone={(app) => {
+          setActionApp(null);
+          if (!StandaloneAppService.launchStandaloneApp(app)) {
+            refreshInstalledStatus(apps);
+            Alert.alert('App Not Found', 'This standalone app was uninstalled. Tap Install to rebuild it.');
+          }
         }}
         onEdit={(app) => {
           setActionApp(null);
@@ -282,6 +364,32 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onLaunchApp }) => {
         onClearData={handleClearData}
         onDelete={handleDeleteApp}
       />
+
+      {/* Standalone APK Build Progress Modal */}
+      <Modal visible={!!buildingState} transparent animationType="fade">
+        <View style={styles.buildOverlay}>
+          <View style={[styles.buildCard, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
+            <ActivityIndicator size="large" color={colors.primary} />
+            <Text style={[styles.buildTitle, { color: colors.text }]} numberOfLines={1}>
+              Building {buildingState?.appName}
+            </Text>
+            <Text style={[styles.buildStep, { color: colors.textSecondary }]}>
+              {buildingState?.step}
+            </Text>
+            <View style={[styles.buildTrack, { backgroundColor: colors.inputBackground }]}>
+              <View
+                style={[
+                  styles.buildFill,
+                  {
+                    backgroundColor: colors.primary,
+                    width: `${Math.round((buildingState?.progress || 0.1) * 100)}%`,
+                  },
+                ]}
+              />
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 };
@@ -299,10 +407,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     padding: Spacing.xxl,
     marginTop: Spacing.xl,
-  },
-  emptyEmoji: {
-    fontSize: 54,
-    marginBottom: Spacing.md,
   },
   emptyTitle: {
     fontSize: 18,
@@ -342,5 +446,44 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     fontSize: 13,
   },
+  inlineRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  buildOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.75)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: Spacing.xl,
+  },
+  buildCard: {
+    width: '100%',
+    maxWidth: 320,
+    borderRadius: BorderRadius.xl,
+    borderWidth: 1,
+    padding: Spacing.xl,
+    alignItems: 'center',
+    gap: Spacing.sm,
+  },
+  buildTitle: {
+    fontSize: 16,
+    fontWeight: '800',
+    marginTop: Spacing.xs,
+  },
+  buildStep: {
+    fontSize: 13,
+    textAlign: 'center',
+  },
+  buildTrack: {
+    width: '100%',
+    height: 6,
+    borderRadius: 3,
+    overflow: 'hidden',
+    marginTop: Spacing.xs,
+  },
+  buildFill: {
+    height: '100%',
+  },
 });
-
