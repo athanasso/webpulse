@@ -83,6 +83,10 @@ class WebAppBuilderModule : Module() {
       result
     }
 
+    Function("getInstalledStandaloneConfigs") {
+      readInstalledStandaloneConfigs()
+    }
+
     Function("launchInstalledApp") { packageName: String ->
       val intent = context.packageManager.getLaunchIntentForPackage(packageName)
         ?: return@Function false
@@ -110,6 +114,52 @@ class WebAppBuilderModule : Module() {
         }
       }
     }
+  }
+
+  private fun readInstalledStandaloneConfigs(): List<Map<String, Any?>> {
+    val result = ArrayList<Map<String, Any?>>()
+    try {
+      val intent = Intent("com.webpulse.action.STANDALONE_WEBAPP")
+      val matches = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        context.packageManager.queryIntentActivities(intent, PackageManager.ResolveInfoFlags.of(0))
+      } else {
+        @Suppress("DEPRECATION")
+        context.packageManager.queryIntentActivities(intent, 0)
+      }
+      val seen = HashSet<String>()
+      for (info in matches) {
+        val actInfo = info.activityInfo ?: continue
+        val pkg = actInfo.packageName ?: continue
+        if (!seen.add(pkg)) continue
+        val apkPath = actInfo.applicationInfo?.sourceDir ?: continue
+        try {
+          java.util.zip.ZipFile(apkPath).use { zip ->
+            val entry = zip.getEntry("assets/webapp_config.json") ?: return@use
+            val raw = zip.getInputStream(entry).use { String(readAllBytes(it), StandardCharsets.UTF_8) }
+            val json = JSONObject(raw)
+            val url = json.optString("url", "")
+            if (url.isNotEmpty()) {
+              result.add(
+                mapOf(
+                  "packageName" to pkg,
+                  "name" to json.optString("name", pkg),
+                  "url" to url,
+                  "iconUrl" to json.optString("iconUrl", ""),
+                  "accentColor" to json.optString("accentColor", "#06B6D4"),
+                  "desktopMode" to json.optBoolean("desktopMode", false),
+                  "forceDarkMode" to json.optBoolean("forceDarkMode", false),
+                  "shieldEnabled" to json.optBoolean("shieldEnabled", true),
+                  "incognito" to json.optBoolean("incognito", false),
+                  "pullToRefresh" to json.optBoolean("pullToRefresh", true),
+                  "customUserAgent" to json.optString("customUserAgent", "")
+                )
+              )
+            }
+          }
+        } catch (_: Throwable) {}
+      }
+    } catch (_: Throwable) {}
+    return result
   }
 
   private fun getVisibleStandalonePackages(): Set<String> {
@@ -158,6 +208,7 @@ class WebAppBuilderModule : Module() {
     val webConfigJson = JSONObject().apply {
       put("name", name)
       put("url", url)
+      put("iconUrl", iconUrl ?: "")
       put("accentColor", accentColor)
       put("desktopMode", config["desktopMode"] as? Boolean ?: false)
       put("forceDarkMode", config["forceDarkMode"] as? Boolean ?: false)

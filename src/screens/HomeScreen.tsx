@@ -55,10 +55,14 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onLaunchApp }) => {
   }, []);
 
   const loadData = useCallback(async () => {
-    const [storedApps, storedSettings] = await Promise.all([
+    let [storedApps, storedSettings] = await Promise.all([
       StorageService.getWebApps(),
       StorageService.getSettings(),
     ]);
+    const synced = await StandaloneAppService.syncInstalledStandaloneApps(storedApps);
+    if (synced) {
+      storedApps = await StorageService.getWebApps();
+    }
     setApps(storedApps);
     refreshInstalledStatus(storedApps);
     if (storedSettings.viewMode) {
@@ -129,11 +133,14 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onLaunchApp }) => {
       const status = await StandaloneAppService.buildAndInstall(app, (step, progress) => {
         setBuildingState({ appName: app.name, step, progress });
       });
-      if (status === 'launched' && !app.packageName) {
+      if (status === 'launched') {
         const pkg = StandaloneAppService.getPackageName(app);
         if (pkg) {
-          await StorageService.updateWebApp(app.id, { packageName: pkg });
-          await loadData();
+          await StorageService.undismissPackage(pkg);
+          if (!app.packageName) {
+            await StorageService.updateWebApp(app.id, { packageName: pkg });
+            await loadData();
+          }
         }
       }
     } catch (err: any) {
@@ -185,6 +192,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onLaunchApp }) => {
           text: 'Delete',
           style: 'destructive',
           onPress: async () => {
+            const pkg = StandaloneAppService.getPackageName(app);
+            if (pkg) {
+              await StorageService.dismissPackage(pkg);
+            }
             await StorageService.deleteWebApp(app.id);
             setActionApp(null);
             await loadData();

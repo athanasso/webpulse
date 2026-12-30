@@ -4,6 +4,7 @@ import { WebApp, AppSettings } from '../types/webapp';
 const STORAGE_KEYS = {
   WEBAPPS: 'webpulse_webapps_v1',
   SETTINGS: 'webpulse_settings_v1',
+  DISMISSED_PACKAGES: 'webpulse_dismissed_packages_v1',
 };
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -151,6 +152,38 @@ export class StorageService {
       await this.saveSettings({ ...DEFAULT_SETTINGS, ...parsed.settings });
     }
     return { count: toAdd.length };
+  }
+
+  static async getDismissedPackages(): Promise<string[]> {
+    try {
+      const data = await AsyncStorage.getItem(STORAGE_KEYS.DISMISSED_PACKAGES);
+      if (data) return JSON.parse(data);
+    } catch {}
+    return [];
+  }
+
+  static async dismissPackage(packageName: string): Promise<void> {
+    if (!packageName) return;
+    const current = await this.getDismissedPackages();
+    if (current.includes(packageName)) return;
+    try {
+      await AsyncStorage.setItem(
+        STORAGE_KEYS.DISMISSED_PACKAGES,
+        JSON.stringify([...current, packageName])
+      );
+    } catch {}
+  }
+
+  static async undismissPackage(packageName: string): Promise<void> {
+    if (!packageName) return;
+    const current = await this.getDismissedPackages();
+    if (!current.includes(packageName)) return;
+    try {
+      await AsyncStorage.setItem(
+        STORAGE_KEYS.DISMISSED_PACKAGES,
+        JSON.stringify(current.filter((p) => p !== packageName))
+      );
+    } catch {}
   }
 }
 

@@ -1,6 +1,8 @@
 import { Alert, Platform } from 'react-native';
 import { WebApp } from '../types/webapp';
 import { WebAppBuilder } from '../../modules/webapp-builder';
+import { MetadataService } from './MetadataService';
+import { StorageService } from './StorageService';
 
 export class StandaloneAppService {
   static isSupported(): boolean {
@@ -30,6 +32,40 @@ export class StandaloneAppService {
       result[app.id] = pkg ? Boolean(statusByPkg[pkg]) : false;
     }
     return result;
+  }
+
+  static async syncInstalledStandaloneApps(existingApps: WebApp[]): Promise<boolean> {
+    if (!this.isSupported()) return false;
+    const installedConfigs = WebAppBuilder.getInstalledStandaloneConfigs();
+    if (installedConfigs.length === 0) return false;
+
+    const dismissed = new Set(await StorageService.getDismissedPackages());
+    const knownPkgs = new Set(
+      existingApps.map((a) => this.getPackageName(a)).filter(Boolean)
+    );
+
+    let added = false;
+    for (const cfg of installedConfigs) {
+      if (knownPkgs.has(cfg.packageName) || dismissed.has(cfg.packageName)) {
+        continue;
+      }
+      await StorageService.addWebApp({
+        name: cfg.name,
+        url: cfg.url,
+        iconUrl: cfg.iconUrl || MetadataService.getFallbackFavicon(cfg.url),
+        accentColor: cfg.accentColor || '#06B6D4',
+        category: 'social',
+        desktopMode: cfg.desktopMode,
+        forceDarkMode: cfg.forceDarkMode,
+        shieldEnabled: cfg.shieldEnabled,
+        incognito: cfg.incognito,
+        pullToRefresh: cfg.pullToRefresh,
+        customUserAgent: cfg.customUserAgent || undefined,
+        packageName: cfg.packageName,
+      });
+      added = true;
+    }
+    return added;
   }
 
   static launchStandaloneApp(app: WebApp): boolean {

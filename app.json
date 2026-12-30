@@ -2,7 +2,7 @@
   "expo": {
     "name": "WebPulse",
     "slug": "webpulse",
-    "version": "1.1.1",
+    "version": "1.1.2",
     "orientation": "default",
     "scheme": "webpulse",
     "icon": "./assets/icon.png",
@@ -18,7 +18,7 @@
     },
     "android": {
       "package": "com.athanasso.webpulse",
-      "versionCode": 3,
+      "versionCode": 4,
       "adaptiveIcon": {
         "backgroundColor": "#0A0F1D",
         "foregroundImage": "./assets/android-icon-foreground.png",

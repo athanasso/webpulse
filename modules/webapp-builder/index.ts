@@ -28,11 +28,26 @@ export interface StandaloneBuildResult {
   apkPath?: string;
 }
 
+export interface InstalledStandaloneConfig {
+  packageName: string;
+  name: string;
+  url: string;
+  iconUrl?: string;
+  accentColor: string;
+  desktopMode: boolean;
+  forceDarkMode: boolean;
+  shieldEnabled: boolean;
+  incognito: boolean;
+  pullToRefresh: boolean;
+  customUserAgent?: string;
+}
+
 interface NativeWebAppBuilderModule {
   canRequestPackageInstalls(): boolean;
   openInstallPermissionSettings(): boolean;
   computePackageName(seed: string): string;
   getInstalledPackages(packageNames: string[]): Record<string, boolean>;
+  getInstalledStandaloneConfigs(): InstalledStandaloneConfig[];
   launchInstalledApp(packageName: string): boolean;
   buildAndInstallStandaloneApp(config: StandaloneBuildConfig): Promise<StandaloneBuildResult>;
   addListener?(
@@ -69,6 +84,11 @@ export const WebAppBuilder = {
   getInstalledPackages(packageNames: string[]): Record<string, boolean> {
     if (!NativeWebAppBuilder || packageNames.length === 0) return {};
     return NativeWebAppBuilder.getInstalledPackages(packageNames);
+  },
+
+  getInstalledStandaloneConfigs(): InstalledStandaloneConfig[] {
+    if (!NativeWebAppBuilder) return [];
+    return NativeWebAppBuilder.getInstalledStandaloneConfigs();
   },
 
   launchInstalledApp(packageName: string): boolean {
